@@ -17,21 +17,12 @@ If you prefer to use your own computer (laptop or server you have access to) you
 
 There is a lot of training material, tutorials and documentation available. A good starting point are the dedicated training [repository](https://gitlab.eurecom.fr/oai/trainings/oai-workshops) containing
 
-1. [Core Network Hands-on Tutorial](https://gitlab.eurecom.fr/oai/trainings/oai-workshops/cn/README.md)
-2. [RAN Hands-on Tutorial](https://gitlab.eurecom.fr/oai/trainings/oai-workshops/ran/README.md)
-3. [OAM Hands-on Tutorial](https://gitlab.eurecom.fr/oai/trainings/oai-workshops/oam/README.md)
+1. [Core Network Hands-on Tutorial](https://gitlab.eurecom.fr/oai/trainings/oai-workshops/-/blob/main/cn/README.md)
+2. [RAN Hands-on Tutorial](https://gitlab.eurecom.fr/oai/trainings/oai-workshops/-/blob/main/ran/README.md)
+3. [OAM Hands-on Tutorial](https://gitlab.eurecom.fr/oai/trainings/oai-workshops/-/blob/main/oam/README.md)
 
 ## Summer school tutorial (own deployment)
-In this summer school we are going to follow the tutorial [UE positioning in a Digital Twin using Ray-Tracing Channel Emulator with OAI 5G Stack](https://github.com/duranta-project/openairinterface5g/blob/nrppa_mac_and_rrc_procedures/doc/UE_Positioning_in_DigitalTwin_Tutorial.md).
-
-At the time of writing this tutorial and the associated code is in the branch nrppa_mac_and_rrc_procedures. So make sure you check out this branch
-
-```bash
-cd openairinterface5g
-git checkout nrppa_mac_and_rrc_procedures
-```
-
-The branch will soon be merged into develop, after which the tutorial will be available [here](https://github.com/duranta-project/openairinterface5g/blob/develop/doc/UE_Positioning_in_DigitalTwin_Tutorial.md) 
+In this summer school we are going to follow the tutorial [UE positioning in a Digital Twin using Ray-Tracing Channel Emulator with OAI 5G Stack](https://github.com/duranta-project/openairinterface5g/blob/develop/doc/UE_Positioning_in_DigitalTwin_Tutorial.md). 
 
 The tutorial explains the whole end-to-end setup. If you are running the tutorial on the EURECOM jupyterhub cluster you need to make some modifications.
 
@@ -59,7 +50,6 @@ In summary
 cd /tmp
 git clone https://github.com/duranta-project/openairinterface5g.git
 cd openairinterface5g
-git checkout nrppa_mac_and_rrc_procedures
 mkdir build
 cd build
 cmake .. -GNinja -DOAI_VRTSIM_TAPS_CLIENT=ON -DENABLE_CHANNEL_SIM_CUDA=ON  -DCMAKE_CUDA_ARCHITECTURES=native  -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc
@@ -72,7 +62,6 @@ Afterwards you can copy the executables (without objec files) back to your home 
 cd
 git clone https://github.com/duranta-project/openairinterface5g.git
 cd openairinterface5g
-git checkout nrppa_mac_and_rrc_procedures
 mkdir build
 cd build
 cp /tmp/openairinterface5g/build/* .
@@ -138,7 +127,20 @@ index b7cbcddd7d..807a7d13ba 100644
    }
 ```
 
-### Running
+Since we are all using the same core network, it is also necessary that every user uses a different IMSI for the UE. For our lab we have assigned the IMSI range `001010000000102` - `001010000000200`. Coordinate with others so that we don't use the same. 
+
+Edit the file `~/openairinterface5g/targets/PROJECTS/GENERIC-NR-5GC/CONF/ue.conf` with the following info.
+
+```file
+uicc0 = {
+imsi = "001010000000102";
+key = "fec86ba6eb707ed08905757b1bb44b8f";
+opc= "C42449363BBAD02B66D16BC975D77CC1";
+pdu_sessions = ({ dnn = "internet"; nssai_sst = 1; type="ipv4"});
+}
+```
+
+### Running (with vrtsim)
 You can now run the gNB, the UE, and the channel emulator as described in the tutorial. 
 
 *gNB*
@@ -158,19 +160,6 @@ sudo ./nr-softmodem \
 Note that I changed the `--vrtsim.timescale` parameter to `0.5` due to the GPU acceleration. 
 
 *UE*
-
-Since we are all using the same core network, it is also necessary that every user uses a different IMSI for the UE. For our lab we have assigned the IMSI range `001010000000102` - `001010000000200`. Coordinate with others so that we don't use the same. 
-
-Edit the file `~/openairinterface5g/targets/PROJECTS/GENERIC-NR-5GC/CONF/ue.conf` with the following info.
-
-```file
-uicc0 = {
-imsi = "001010000000102";
-key = "fec86ba6eb707ed08905757b1bb44b8f";
-opc= "C42449363BBAD02B66D16BC975D77CC1";
-pdu_sessions = ({ dnn = "internet"; nssai_sst = 1; type="ipv4"});
-}
-```
 
 ```
 cd ~/openairinterface5g/build
@@ -207,8 +196,36 @@ source ~/myvenv/bin/activate
 cd ~/raytracing-channel-emulator/server
 python main.py scenes/EURECOM/example_config.yaml
 ```
+### Running (with rfsim)
+You may also run the whole system with rfsim. In that case however, the positioning estimation is meaningless since there is no correspondance of the channel model with the real world. 
 
-*LMF*
+*gNB*
+
+```
+cd ~/openairinterface5g/build
+
+sudo ./nr-softmodem \
+  -O ../targets/PROJECTS/GENERIC-NR-5GC/CONF/gnb.sa.band78.fr1.106PRB.positioning.conf \
+  --gNBs.[0].min_rxtxtime 6 \
+  --rfsim 
+```
+
+*UE*
+
+```
+cd ~/openairinterface5g/build
+
+sudo ./nr-uesoftmodem \
+  -C 3619200000 \
+  -r 106 \
+  --band 78 \
+  --numerology 1 \
+  --ssb 516 \
+  --rfsim \
+  -O ../targets/PROJECTS/GENERIC-NR-5GC/CONF/ue.conf 
+```
+
+### Positioning request
 
 Last but not least to start the positioning request you will need to use the IP address of the LMF running on the openshift cluster instead of the local one. Also you will need to adapt the IMSI in the `InputData.json` to match the one you configured the UE with. 
 
