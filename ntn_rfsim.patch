@@ -1,0 +1,27 @@
+diff --git a/radio/rfsimulator/simulator.cpp b/radio/rfsimulator/simulator.cpp
+index 5706f5951b..10c8cecef3 100644
+--- a/radio/rfsimulator/simulator.cpp
++++ b/radio/rfsimulator/simulator.cpp
+@@ -1428,6 +1428,22 @@ static int rfsimulator_read(openair0_device_t *device, openair0_timestamp_t *pti
+     nsamps_to_process -= nsamps_beam_map;
+   }
+ 
++  static struct timespec now;
++  if (now.tv_nsec == 0) {
++    // first time here: initialize to current time
++    int r = clock_gettime(CLOCK_MONOTONIC, &now);
++    DevAssert(r == 0);
++  } else {
++    // advance by half a millisecond
++    now.tv_nsec += 1000000; // note: for mu=0! for mu=1, should be 500000
++    if (now.tv_nsec > 999999999) {
++      now.tv_nsec -= 1000000000;
++      now.tv_sec++;
++    }
++  }
++  int r = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &now, NULL);
++  DevAssert(r == 0);
++
+   *ptimestamp = t->nextRxTstamp; // return the time of the first sample
+   t->nextRxTstamp += nsamps;
+   clear_beam_queue(&t->beam_ctrl->active, BeamSide::kRx, t->nextRxTstamp);

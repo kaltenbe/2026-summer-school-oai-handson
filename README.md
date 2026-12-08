@@ -81,7 +81,7 @@ Also you will need to figure out the IP address of your own container, which wil
 ip a show dev oai0
 ```
 
-Put all this information in the config file `targets/PROJECTS/GENERIC-NR-5GC/CONF/gnb.sa.band78.fr1.106PRB.positioning.conf`. Here is an example diff
+Put all this information in the config file. Here is an example diff based on `targets/PROJECTS/GENERIC-NR-5GC/CONF/gnb.sa.band78.fr1.106PRB.positioning.conf`. 
 
 ```diff
 diff --git a/targets/PROJECTS/GENERIC-NR-5GC/CONF/gnb.sa.band78.fr1.106PRB.positioning.conf b/targets/PROJECTS/GENERIC-NR-5GC/CONF/gnb.sa.band78.fr1.106PRB.positioning.conf
@@ -140,8 +140,11 @@ pdu_sessions = ({ dnn = "internet"; nssai_sst = 1; type="ipv4"});
 }
 ```
 
-### Running (with vrtsim)
-You can now run the gNB, the UE, and the channel emulator as described in the tutorial. 
+## Running positioning tutorial 
+
+You can now run the gNB, the UE, and the channel emulator as described in the [tutorial](https://github.com/duranta-project/openairinterface5g/blob/develop/doc/UE_Positioning_in_DigitalTwin_Tutorial.md). 
+
+### with vrtsim and Eurecom digital twin
 
 *gNB*
 
@@ -196,6 +199,7 @@ source ~/myvenv/bin/activate
 cd ~/raytracing-channel-emulator/server
 python main.py scenes/EURECOM/example_config.yaml
 ```
+
 ### Running (with rfsim)
 You may also run the whole system with rfsim. In that case however, the positioning estimation is meaningless since there is no correspondance of the channel model with the real world. 
 
@@ -235,4 +239,45 @@ curl --http2-prior-knowledge \
   -H "Content-Type: application/json" \
   -d "@InputData.json" \
   -X POST http://172.21.4.117:30091/nlmf-loc/v1/determine-location
+```
+
+## Running the NTN tutorial
+
+You will need to edit the corresponding config files in the same way as described above. For the UE config file you additionally need to add 
+
+```
+position0 = {
+    x = 0.0;
+    y = 0.0;
+    z = 6377900.0;
+}
+
+@include "channelmod_rfsimu_LEO_satellite.conf"
+```
+
+### NTN GEO Tutorial
+
+sudo ./nr-softmodem -O ../ci-scripts/conf_files/gnb.sa.band254.u0.25prb.rfsim.ntn.conf --rfsim
+
+sudo ./nr-uesoftmodem -O ../targets/PROJECTS/GENERIC-NR-5GC/CONF/ue.conf  --band 254 -C 2488400000 --CO -873500000 -r 25 --numerology 0 --ssb 60 --rfsim --rfsimulator.[0].prop_delay 238.74
+
+### NTN LEO Tutorial
+
+sudo ./nr-softmodem -O ../ci-scripts/conf_files/gnb.sa.band254.u0.25prb.rfsim.ntn-leo.conf --rfsim
+
+sudo ./nr-uesoftmodem -O ../targets/PROJECTS/GENERIC-NR-5GC/CONF/ue.conf  --band 254 -C 2488400000 --CO -873500000 -r 25 --numerology 0 --ssb 60 --rfsim --rfsimulator.[0].prop_delay 20 --rfsimulator.[0].options chanmod --time-sync-I 0.1 --ntn-initial-time-drift -46 --initial-fo 57340 --cont-fo-comp 2
+
+In both case you should be able to do a simple ping test to the traffic server running in our cluster. 
+
+```
+ping 172.21.6.15 -I oaitun_ue1
+```
+
+You might observe shorter round trip times than expexted. This is due to the non-real-time behavior of rfsim. You can slow it down by applying this [patch](ntn_rfsim.patch)
+
+```
+cd openairinterface5g
+patch -p1 < rfsim-ntn.patch
+cd build
+ninja rfsimulator
 ```
